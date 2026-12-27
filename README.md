@@ -21,6 +21,22 @@ Camera-based, offline-first hazelnut **quality grader** for Samegrelo, Georgia. 
 
 See the [nut-quality model card](docs/MODEL_CARD_NUT_QUALITY.md), [nut-quality dataset card](docs/DATASET_CARD_NUT_QUALITY.md), and [demo checklist](docs/DEMO_CHECKLIST.md).
 
+## Where the grader makes mistakes
+
+![Confusion matrices for individual images and aggregated views](ml/output/nut_quality/confusion_matrices.png)
+
+| Damaged nut predicted as quality | Kernel predicted as quality |
+| --- | --- |
+| <img src="ml/output/nut_quality/misclassified/00_true-damaged_nuts_pred-quality_nuts_conf-099_nut-1379_damaged_nut_03205.jpg" width="260" alt="Damaged test nut 1379"> | <img src="ml/output/nut_quality/misclassified/11_true-nuts_kernel_pred-quality_nuts_conf-096_nut-853_nuts_kernel_03178.jpg" width="260" alt="Kernel from test nut 853"> |
+
+These are individual views from the [error log](ml/output/nut_quality/misclassified.csv). A high score for a single view can hide damage. Averaging views changes the unit of evaluation from 2,380 photographs to 238 nuts. Three nuts were still classified incorrectly.
+
+![Training and validation accuracy and loss across eleven epochs](docs/learning-curves.png)
+
+Validation accuracy dropped in epoch 9 and recovered by epoch 11. [Training history](ml/output/nut_quality/history.json) · [Evaluation output](ml/output/nut_quality/evaluation.json)
+
+**My contribution.** I trained MobileNetV2 using a split by physical nut and built the offline Flutter grader with TensorFlow Lite.
+
 ## Features
 
 - **Single-image mode** — fast nut-quality prediction (less reliable than multi-view).
@@ -33,9 +49,9 @@ See the [nut-quality model card](docs/MODEL_CARD_NUT_QUALITY.md), [nut-quality d
 - Local diagnosis history; no backend, Firebase, account, or paid API.
 - MobileNetV2 training, evaluation, multi-variant TFLite export, and validation scripts.
 
-## Screenshots
+## Mobile walkthrough
 
-Add emulator or device captures here after running the app.
+Follow the [demo checklist](docs/DEMO_CHECKLIST.md) to compare single-view and multi-view grading. [Browse the Flutter screens](mobile/lib/screens).
 
 ## Repository
 
