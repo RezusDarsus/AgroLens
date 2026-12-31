@@ -55,20 +55,27 @@ class TFLiteClassifierService implements ClassifierService {
           .where((e) => e.trim().isNotEmpty)
           .toList();
 
-  static ModelLoadStatus _validate(Interpreter interpreter, List<String> labels) {
+  static ModelLoadStatus _validate(
+      Interpreter interpreter, List<String> labels) {
     final inputShape = interpreter.getInputTensor(0).shape;
     final outputSize = interpreter.getOutputTensor(0).shape.last;
     if (labels.isEmpty) {
       return const ModelLoadStatus(ok: false, message: 'Label file is empty.');
     }
     final inputOk = inputShape.length == 4 &&
+        inputShape.first == 1 &&
+        interpreter.getInputTensor(0).type == TensorType.float32 &&
+        interpreter.getOutputTensor(0).type == TensorType.float32 &&
+        interpreter.getOutputTensor(0).shape.length == 2 &&
+        interpreter.getOutputTensor(0).shape.first == 1 &&
         inputShape[1] == 224 &&
         inputShape[2] == 224 &&
         inputShape[3] == 3;
     if (!inputOk) {
       return ModelLoadStatus(
           ok: false,
-          message: 'Unexpected input shape $inputShape (expected [1, 224, 224, 3]).',
+          message:
+              'Unexpected input shape $inputShape (expected [1, 224, 224, 3]).',
           inputShape: inputShape);
     }
     if (labels.length != outputSize) {
@@ -110,8 +117,11 @@ class TFLiteClassifierService implements ClassifierService {
   Future<DiagnosisPrediction> classifyImage(String imagePath) async {
     final input = await ImagePreprocessor().process(imagePath);
     final output = [List<double>.filled(labels.length, 0)];
-    interpreter.run(input, output);
+    interpreter.run(input.buffer, output);
     var values = output.first;
+    if (values.any((p) => !p.isFinite)) {
+      throw const FormatException('Invalid scores');
+    }
     final sum = values.fold<double>(0, (a, b) => a + b);
     if (values.any((e) => e < 0) || (sum - 1).abs() > .05) {
       final maxV = values.reduce(math.max);

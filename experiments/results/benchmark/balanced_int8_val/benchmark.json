@@ -1,0 +1,29 @@
+{
+  "model": "balanced_int8.tflite",
+  "sha256": "be96d7b7fa40a6f030b47a9ccecae05bde4332bb7983b1103580f57fbd0a8503",
+  "split": "val",
+  "bytes": 2705400,
+  "host": "Windows",
+  "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+  "threads": 2,
+  "setup_ms": 139.5351,
+  "warmups": 10,
+  "n": 2360,
+  "image_accuracy": 0.9063559322033898,
+  "input": "<class 'numpy.int8'>",
+  "preprocessing": {
+    "median_ms": 8.0579,
+    "p95_ms": 32.289,
+    "mean_ms": 11.9459
+  },
+  "invoke": {
+    "median_ms": 18.565,
+    "p95_ms": 48.3781,
+    "mean_ms": 22.4159
+  },
+  "end_to_end": {
+    "median_ms": 27.6585,
+    "p95_ms": 76.7786,
+    "mean_ms": 34.6094
+  }
+}

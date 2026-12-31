@@ -43,3 +43,11 @@ ml/output/nut_quality/training_history.png
 # Keep: small ML artifacts under ml/output/nut_quality/ (json, txt, csv, png,
 # the .tflite variants, FAILURE_ANALYSIS.md, and the misclassified/ gallery),
 # the bundled mobile model, docs, and source.
+
+.work/
+experiments/runs/
+*.apk
+.pytest_cache/
+
+# Personal application notes
+/docs/CV.md

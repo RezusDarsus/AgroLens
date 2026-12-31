@@ -1,0 +1,10 @@
+{
+  "seed": 42,
+  "images": 15770,
+  "nuts": 1577,
+  "exact_duplicates": 0,
+  "overlap": 0,
+  "unreadable": 0,
+  "baseline_match": true,
+  "checksums_sha256": "4475fdf18cb2c9faca74495d5ff4b8ccaa932df827453595a755910578268e88"
+}

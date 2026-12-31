@@ -1,0 +1,29 @@
+{
+  "model": "nut_quality_model_float32.tflite",
+  "sha256": "9803778a10e87089f0fec592f09ce68d30133b94aa8d42011b43b376e18c8683",
+  "split": "val",
+  "bytes": 8901288,
+  "host": "Windows",
+  "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+  "threads": 2,
+  "setup_ms": 77.821,
+  "warmups": 10,
+  "n": 2360,
+  "image_accuracy": 0.9203389830508475,
+  "input": "<class 'numpy.float32'>",
+  "preprocessing": {
+    "median_ms": 7.8605,
+    "p95_ms": 24.7373,
+    "mean_ms": 10.4025
+  },
+  "invoke": {
+    "median_ms": 24.4622,
+    "p95_ms": 55.7219,
+    "mean_ms": 28.7975
+  },
+  "end_to_end": {
+    "median_ms": 33.2289,
+    "p95_ms": 77.1576,
+    "mean_ms": 39.3768
+  }
+}

@@ -12,9 +12,9 @@ void main() {
         File('${Directory.systemTemp.path}/agrolens_preprocess_test.jpg');
     await file.writeAsBytes(img.encodeJpg(image, quality: 100));
     final tensor = await ImagePreprocessor().process(file.path);
-    expect(tensor[0][0][0][0], greaterThan(190));
-    expect(tensor[0][0][0][1], greaterThan(90));
-    expect(tensor[0][0][0][2], greaterThan(40));
+    expect(tensor[0], greaterThan(190));
+    expect(tensor[1], greaterThan(90));
+    expect(tensor[2], greaterThan(40));
     await file.delete();
   });
 }

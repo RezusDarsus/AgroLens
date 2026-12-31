@@ -1,0 +1,23 @@
+{
+  "model": "9803778a10e87089f0fec592f09ce68d30133b94aa8d42011b43b376e18c8683",
+  "objects": 238,
+  "sample": "first manifest view of each nut",
+  "original_accuracy": 0.8907563025210085,
+  "border_accuracy": 0.37815126050420167,
+  "examples": [
+    {
+      "id": "1206",
+      "file": "sample_data/raw_candidates/nuts/damaged_nuts/damaged_nut_01471.jpg",
+      "prediction": "damaged_nuts",
+      "score": 0.9995930322083828,
+      "max_drop": 0.0018410341049081014
+    },
+    {
+      "id": "1227",
+      "file": "sample_data/raw_candidates/nuts/damaged_nuts/damaged_nut_01681.jpg",
+      "prediction": "quality_nuts",
+      "score": 0.9685367985962386,
+      "max_drop": 0.231511460948993
+    }
+  ]
+}

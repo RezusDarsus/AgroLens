@@ -6,7 +6,7 @@ class AboutScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('About Project')),
         body: ListView(
-          padding: EdgeInsets.all(22),
+          padding: const EdgeInsets.all(22),
           children: const [
             Icon(Icons.eco, size: 72, color: Color(0xFF064E34)),
             SizedBox(height: 18),

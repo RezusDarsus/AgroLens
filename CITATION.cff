@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "AgroLens Samegrelo"
+message: "Please cite the software and the original Hazelnuts dataset separately."
+authors:
+  - name: "AgroLens Samegrelo contributors"
+repository-code: "https://github.com/RezusDarsus/AgroLens"
+license: MIT
+version: "2.0.0"
+references:
+  - type: data
+    title: Hazelnuts
+    authors:
+      - family-names: Güneş
+        given-names: Engin
+    year: 2022
+    version: "2"
+    doi: "10.17632/dvvx6kst3f.2"
+    license: CC-BY-4.0

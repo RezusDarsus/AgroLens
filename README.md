@@ -1,146 +1,104 @@
 # AgroLens Samegrelo
 
-Camera-based, offline-first hazelnut **quality grader** for Samegrelo, Georgia. This hackathon MVP bundles a real, trained TensorFlow Lite model and runs entirely on-device.
+**Adaptive multi-view hazelnut inspection on Android**
 
-> **Scope:** This model is for close-up hazelnut quality grading. It does not diagnose leaf disease, fungal spot, stink-bug injury, or fruit rot.
+A clean side can hide a damaged shell. AgroLens uses an offline MobileNetV2 classifier to decide whether to request another angle, return a classification or refer a hazelnut for human review. The Flutter app provides guidance in English and Georgian.
 
-> Current model status: the app bundles a real, separately trained **nut-quality** TFLite model with one canonical label system — `quality_nuts`, `nuts_kernel`, `damaged_nuts` — used across ML, `labels.txt`, recommendations, app, and docs. Display strings live in `mobile/assets/nut_quality_display_labels.json`. The five-class plant-health flow remains in safe demo mode until expert-reviewed field data supports it; the two tasks are intentionally not mixed.
+[Research brief (5-page PDF)](docs/AgroLens-study.pdf) · [Technical report](docs/TECHNICAL_REPORT.md) · [Experiment guide](ml/README.md) · [Android setup](mobile/README.md) · [Walkthrough](docs/walkthrough.mp4)
 
-## Trained nut-quality model
+## How many views are enough?
 
-- Dataset: 15,770 images / 1,577 physical nuts / ten views per nut.
-- Leakage-safe split: all views of each `nut_id` remain in one split.
-- Train: 11,030 images / 1,103 nuts.
-- Validation: 2,360 images / 236 nuts.
-- Test: 2,380 images / 238 nuts.
-- Single-image accuracy: 94.79%.
-- Physical-nut multi-view accuracy: 98.74% (averaging ten view probabilities).
-- Physical-nut macro F1: ≈ 0.9874.
-- TFLite validation: 29/30 predictions matched Keras (one borderline dynamic-range flip).
-- **Main risk:** in single-view mode `damaged_nuts` can occasionally be predicted as `quality_nuts`. Use multi-view inspection for important grading decisions.
+On **238 held-out hazelnuts**, the adaptive rule used **4.47 views on average** in simulation, a **55.3% reduction** from ten views. It accepted fewer damaged nuts as intact, but referred **8.40%** of inspections to a person. When every nut required an automated decision, ten-view majority voting performed best among the six fixed methods tested.
 
-See the [nut-quality model card](docs/MODEL_CARD_NUT_QUALITY.md), [nut-quality dataset card](docs/DATASET_CARD_NUT_QUALITY.md), and [demo checklist](docs/DEMO_CHECKLIST.md).
+The study uses 15,770 photographs of 1,577 hazelnuts from [Hazelnuts V2](https://doi.org/10.17632/dvvx6kst3f.2). All ten views of each nut stay together in one data partition. Independent field validation in Samegrelo, Georgia, is [planned](docs/field/PROTOCOL.md).
 
-## Where the grader makes mistakes
+## Inspection in practice
 
-![Confusion matrices for individual images and aggregated views](ml/output/nut_quality/confusion_matrices.png)
+<p>
+  <img src="docs/screens/home.png" width="30%" alt="Offline hazelnut inspection home screen">
+  <img src="docs/screens/angles.png" width="30%" alt="Inspecting the same hazelnut from several angles">
+  <img src="docs/screens/result.png" width="30%" alt="Inspection decision and class scores">
+</p>
 
-| Damaged nut predicted as quality | Kernel predicted as quality |
-| --- | --- |
-| <img src="ml/output/nut_quality/misclassified/00_true-damaged_nuts_pred-quality_nuts_conf-099_nut-1379_damaged_nut_03205.jpg" width="260" alt="Damaged test nut 1379"> | <img src="ml/output/nut_quality/misclassified/11_true-nuts_kernel_pred-quality_nuts_conf-096_nut-853_nuts_kernel_03178.jpg" width="260" alt="Kernel from test nut 853"> |
+[18-second walkthrough from Pixel screenshots](docs/walkthrough.mp4) · [Georgian interface](docs/screens/georgian.png) · [Device benchmark](mobile/README.md#pixel-10-verification)
 
-These are individual views from the [error log](ml/output/nut_quality/misclassified.csv). A high score for a single view can hide damage. Averaging views changes the unit of evaluation from 2,380 photographs to 238 nuts. Three nuts were still classified incorrectly.
+On a Pixel 10, the release build took **69 ms median** per bundled image across 30 warm runs, including local file reading, decoding and scoring. This measures processing time only.
 
-![Training and validation accuracy and loss across eleven epochs](docs/learning-curves.png)
+Choose **Start inspection → Try a guided sample** to run a held-out sequence through the model. For new inspections, photograph one nut at a time and turn it before each shot. A single clean side can hide a defect. Only save a summary when you want a local history entry.
 
-Validation accuracy dropped in epoch 9 and recovered by epoch 11. [Training history](ml/output/nut_quality/history.json) · [Evaluation output](ml/output/nut_quality/evaluation.json)
+## Experimental results
 
-**My contribution.** I trained MobileNetV2 using a split by physical nut and built the offline Flutter grader with TensorFlow Lite.
+All four strategies use the same Float32 TensorFlow Lite predictions with Pillow decoding. The test set includes 78 damaged nuts. The damage error rate measures the proportion of those nuts classified as intact. The overall correct decision rate counts referrals as unresolved.
 
-## Features
+| Decision rule | Mean views | Correct decisions / all inspections | Damaged called intact | Manual review |
+|---|---:|---:|---:|---:|
+| One uniformly chosen view | 1 | 94.41% | 12.56% | 0% |
+| Mean of ten views | 10 | 98.32% | 5.13% | 0% |
+| Ten-view majority vote | 10 | 99.16% | 2.56% | 0% |
+| **Adaptive inspection** | **4.47** | **91.55%** | **0.14%** | **8.40%** |
 
-- **Single-image mode** — fast nut-quality prediction (less reliable than multi-view).
-- **Multi-view inspection** — average 5–10 photos of one nut, with per-view agreement count.
-- **App decision states** — `confident`, `uncertain` (conf < 0.70 → retake), and
-  `manual_review_required` (quality nut with P(damaged) > 0.20, or low multi-view agreement).
-- Startup integrity check (model present, input shape `[1,224,224,3]`, labels match outputs);
-  clear demo/mock mode if it fails instead of pretending.
-- Confidence, transparent heuristic severity, Georgian recommendations, and a safety warning.
-- Local diagnosis history; no backend, Firebase, account, or paid API.
-- MobileNetV2 training, evaluation, multi-variant TFLite export, and validation scripts.
+Compared with averaging ten views, the adaptive rule reduced the damaged-to-intact error rate by **4.99 percentage points** (paired 95% bootstrap interval for the reduction, 1.14–10.12 points). The overall correct decision rate fell by 6.77 points.
 
-## Mobile walkthrough
+The fixed methods were evaluated over every nonempty subset of views. The adaptive rule was selected on validation data and evaluated over 100 random view orders per test nut. Bootstrap sampling kept each nut’s orders together. The simulation excludes retakes and capture time.
 
-Follow the [demo checklist](docs/DEMO_CHECKLIST.md) to compare single-view and multi-view grading. [Browse the Flutter screens](mobile/lib/screens).
+[Per-nut results](experiments/results/study/nut_quality_model_float32/nuts.csv) · [Six methods across ten view budgets](experiments/results/study/nut_quality_model_float32/views.csv) · [Decision policy](mobile/assets/policy.json)
 
-## Repository
+![Capture budget, accuracy and damaged-to-intact errors](docs/view-budget.png)
 
-```text
-mobile/       Flutter Material 3 application
-ml/           TensorFlow/Keras training and export pipeline
-sample_data/  Empty five-class train/val/test dataset structure
-docs/         Technical report, formulas, and pitch
+## On-device decision process
+
+A calibrated damage score of 0.90 or higher immediately triggers a flag. Other decisions require at least five views, agreement across 80% of views and a mean score of at least 0.75 for the leading class. A single damage score above 0.25 blocks an intact or kernel decision. After ten views, unresolved inspections go to manual review.
+
+```mermaid
+flowchart LR
+    A[Camera or gallery] --> B{Light, detail and duplicate checks}
+    B -->|Retake| A
+    B -->|Pass| C[MobileNetV2 on device]
+    C --> D[Temperature scaling]
+    D --> E{Evidence across angles}
+    E -->|Another view| A
+    E --> F[Damage flag, estimate or manual review]
+    F --> G[Optional local summary]
 ```
 
-## Run the Flutter app
+## Robustness and limitations
 
-Install Flutter 3.22+ and an Android SDK, then:
+**JPEG decoding mattered.** The same Float32 weights reproduced the original 94.79% image and 98.74% ten-view results with TensorFlow decoding. Switching to Pillow changed 19 image labels and one nut-level outcome. These reference runs do not establish an Android accuracy figure.
 
-```bash
+**Validation calibration did not transfer cleanly.** Test expected calibration error rose from 1.00% to 1.85%. Scores remain experimental. Two of fourteen unrelated control images received a score above 90% after the quality filter. Always use one hazelnut.
+
+**Generalisation remains uncertain.** Three frozen ImageNet backbones were each evaluated with three linear classifier seeds. All nine runs correctly classified every test nut after ten-view averaging, even though individual views still produced errors. A new capture domain is the next meaningful test. [Backbone reports](experiments/results/probes) · [Model and deployment card](docs/MODEL_CARD_NUT_QUALITY.md)
+
+![Grad-CAM and occlusion analysis for two damaged nuts](experiments/results/explain/attribution.png)
+
+## Reproduce the project
+
+### Run the Android app
+
+Use Flutter 3.50.4, a Java 21 JDK and an Android SDK. The trained Float32 model and its matching policy are bundled. The original plant-health prototype is archived and excluded from active navigation.
+
+```sh
 cd mobile
 flutter pub get
+flutter test
 flutter run
 ```
 
-The checked-in configuration intentionally omits the model asset, so the app starts in demo mode. Camera/gallery access is requested by `image_picker`; a platform created by `flutter create .` supplies the standard Android/iOS wrappers if they are absent.
+### Verify the study
 
-## Train the model
+Run these commands from the repository root in a Python 3.11 virtual environment. The stored predictions allow verification without a GPU or the source photographs.
 
-Python 3.10 or 3.11 is recommended.
-
-For the nut-quality model:
-
-```powershell
-cd ml
-python prepare_nut_quality.py --root ../sample_data/raw_candidates/nuts
-python train_nut_quality.py --epochs 8 --fine-tune-epochs 3
-python evaluate_nut_quality.py            # metrics + misclassified gallery + FAILURE_ANALYSIS.md
-python export_nut_quality_tflite.py       # float32 / dynamic_range (default) / int8 + export_comparison.json
-python validate_nut_quality_tflite.py     # Keras vs TFLite on >=30 images -> tflite_validation.json
-python evaluate_external_test.py          # optional: real Samegrelo phone photos, if present
+```sh
+python -m pip install -r ml/requirements-analysis.txt
+python -m pytest -q
+python ml/publish_results.py --verify
+python ml/study.py --folder experiments/results/benchmark --models nut_quality_model_float32
 ```
 
-The export step writes the dynamic-range model to both
-`ml/output/nut_quality/nut_quality_model.tflite` and (when re-bundling)
-`mobile/assets/nut_quality_model.tflite`. The model is already bundled, so the
-app runs the trained model out of the box; if the asset is missing or fails the
-startup integrity check, the app falls back to clearly-labelled demo mode.
+[Full reproduction guide](ml/README.md) · [Field collection protocol](docs/field/PROTOCOL.md) · [Demo checklist](docs/DEMO_CHECKLIST.md)
 
-To evaluate a real external test set, place phone photos under
-`sample_data/external_samegrelo_test/{quality_nuts,nuts_kernel,damaged_nuts}/`
-before running `evaluate_external_test.py`; it writes `external_test_report.json`
-and `external_confusion_matrix.png`.
+## Data, citation and license
 
-For future plant-health data, first approve `agronomist_review.csv`, then run:
+AgroLens estimates **visible** condition and distinguishes shelled kernels. It cannot diagnose plant diseases, assess internal defects or certify food safety. The model does not have an unknown class.
 
-```powershell
-python prepare_approved_dataset.py
-python prepare_dataset.py --source ../sample_data/reviewed --output ../sample_data/dataset
-python audit_dataset.py --data ../sample_data/dataset
-```
-
-```bash
-cd ml
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python train.py --data ../sample_data/dataset
-```
-
-Windows activation:
-
-```powershell
-.venv\Scripts\activate
-```
-
-The data tree must contain images under `train`, `val`, and `test`, with one folder for each of `healthy`, `stink_bug_damage`, `fungal_spot`, `fruit_rot`, and `unknown`.
-
-## Export and enable TFLite
-
-```bash
-cd ml
-python export_tflite.py
-```
-
-This creates `mobile/assets/agrolens_model.tflite` and copies labels. Then uncomment the model asset line in `mobile/pubspec.yaml`, run `flutter pub get`, and rebuild. If the model or labels cannot load, the app safely falls back to mock mode.
-
-Test and evaluate:
-
-```bash
-python predict.py --model output/agrolens_model.keras --image path/to/image.jpg
-python evaluate.py --model output/agrolens_model.keras --data ../sample_data/dataset/test
-```
-
-## Limitations
-
-This is an AI assistant, not a certified agronomist diagnosis. The mock classifier is for UI demos. The severity score is a heuristic rather than measured lesion area. Real deployment requires expert-reviewed regional data, calibrated confidence, device testing, and field validation.
+Photographs and annotations are from Engin Güneş, [Hazelnuts V2](https://doi.org/10.17632/dvvx6kst3f.2), Mendeley Data, 2022, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Samegrelo is the intended evaluation region. [Dataset card](docs/DATASET_CARD_NUT_QUALITY.md) · [Image credits](docs/ATTRIBUTION.md) · [Software citation](CITATION.cff) · [MIT code license](LICENSE)

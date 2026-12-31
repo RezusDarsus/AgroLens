@@ -1,0 +1,86 @@
+{
+  "reference": "folded.keras",
+  "sha256": "02cb9d3faa7843f8393b7c2ab384f9dfde44fc1c4e19a4984e4cf5819b9b3265",
+  "reference_metrics": {
+    "accuracy": 0.9831932773109243,
+    "in_shell_accuracy": 0.9748427672955975,
+    "damage_recall": 0.9487179487179487,
+    "false_accept": 0.05128205128205128,
+    "false_flag": 0.0,
+    "review_rate": 0.0
+  },
+  "variants": {
+    "balanced_int8_test": {
+      "image": {
+        "n": 2380,
+        "matches": 2309,
+        "mean_drift": 0.03134047896507934,
+        "max_drift": 0.6396842300891876,
+        "p95_drift": 0.1809442207217216,
+        "damage_to_quality_flips": 50
+      },
+      "nut": {
+        "n": 238,
+        "matches": 236,
+        "mean_drift": 0.024333111170106697,
+        "max_drift": 0.2718985080718994,
+        "p95_drift": 0.09291814386844614,
+        "damage_to_quality_flips": 2
+      }
+    },
+    "nut_quality_model_dynamic_range_test": {
+      "image": {
+        "n": 2380,
+        "matches": 2326,
+        "mean_drift": 0.02343500294361707,
+        "max_drift": 0.4446131689394397,
+        "p95_drift": 0.13477157370157364,
+        "damage_to_quality_flips": 42
+      },
+      "nut": {
+        "n": 238,
+        "matches": 236,
+        "mean_drift": 0.019474170276175012,
+        "max_drift": 0.16469321726046404,
+        "p95_drift": 0.0667612927789887,
+        "damage_to_quality_flips": 2
+      }
+    },
+    "nut_quality_model_float32_test": {
+      "image": {
+        "n": 2380,
+        "matches": 2380,
+        "mean_drift": 3.780509831042517e-07,
+        "max_drift": 7.30987645253256e-06,
+        "p95_drift": 2.139536484743736e-06,
+        "damage_to_quality_flips": 0
+      },
+      "nut": {
+        "n": 238,
+        "matches": 238,
+        "mean_drift": 2.2793922639742679e-07,
+        "max_drift": 1.8671341218690074e-06,
+        "p95_drift": 7.700261321630368e-07,
+        "damage_to_quality_flips": 0
+      }
+    },
+    "nut_quality_model_int8_test": {
+      "image": {
+        "n": 2380,
+        "matches": 2310,
+        "mean_drift": 0.03053764271160036,
+        "max_drift": 0.6123404800891876,
+        "p95_drift": 0.17949628457427005,
+        "damage_to_quality_flips": 50
+      },
+      "nut": {
+        "n": 238,
+        "matches": 237,
+        "mean_drift": 0.023048276690245426,
+        "max_drift": 0.2697630914052327,
+        "p95_drift": 0.09339670959890609,
+        "damage_to_quality_flips": 1
+      }
+    }
+  }
+}

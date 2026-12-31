@@ -28,11 +28,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
         body: FutureBuilder<List<DiagnosisResult>>(
           future: items,
           builder: (_, s) {
-            if (!s.hasData)
+            if (!s.hasData) {
               return const Center(child: CircularProgressIndicator());
+            }
             final list = s.data!;
-            if (list.isEmpty)
+            if (list.isEmpty) {
               return const Center(child: Text('No saved diagnoses yet.'));
+            }
             return ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: list.length,

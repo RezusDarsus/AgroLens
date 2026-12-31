@@ -1,57 +1,15 @@
-# AgroLens Nut-Quality Dataset Card
+# Hazelnuts V2 dataset card
 
-> **Scope:** Close-up hazelnut quality grading only. This dataset does not cover
-> leaf disease, fungal spot, stink-bug injury, or fruit rot.
+Engin Güneş (2022), [Hazelnuts, Mendeley Data V2](https://data.mendeley.com/datasets/dvvx6kst3f/2), DOI 10.17632/dvvx6kst3f.2, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [credits and modifications](ATTRIBUTION.md). The original collection is third-party data. Samegrelo is the intended evaluation context.
 
-## Overview
+| Physical nuts | Intact | Kernel | Damaged | Total | Images |
+|---|---:|---:|---:|---:|---:|
+| Train | 374 | 366 | 363 | 1,103 | 11,030 |
+| Validation | 80 | 78 | 78 | 236 | 2,360 |
+| Test | 81 | 79 | 78 | 238 | 2,380 |
 
-15,770 close-up images of 1,577 physical hazelnuts, ten angles per nut. One
-canonical label system is used everywhere (ML, `labels.txt`, recommendations,
-app, docs): `quality_nuts`, `nuts_kernel`, `damaged_nuts`. Display strings live
-separately in `mobile/assets/nut_quality_display_labels.json` and never change
-the underlying ids.
+Each object has ten photographs. [Preparation](../ml/prepare_nut_quality.py) corrects the damaged filename prefix, splits within class by physical nut with seed 42, checks every pair of partitions and fails on inconsistent labels, unreadable images, duplicate file content, incomplete groups or unexpected changes to the published manifests. The downloaded archive reproduced every recorded split row after path normalization. [Audit](../experiments/results/data/audit.json) · [SHA-256 inventory](../experiments/results/data/checksums.csv).
 
-| Class (canonical) | Images | Physical nuts |
-|---|---:|---:|
-| quality_nuts | 5,350 | 535 |
-| nuts_kernel | 5,230 | 523 |
-| damaged_nuts | 5,190 | 519 |
+Class IDs remain 0 for `quality_nuts`, 1 for `nuts_kernel` and 2 for `damaged_nuts`. The object label may describe a defect hidden in a particular view. Class balance is curated. Capture conditions, device diversity and deployment prevalence are insufficient to establish performance on farmer photographs. No original Georgian collection, independent negative class or verified plant-disease labels are included.
 
-The source CSV has a filename inconsistency for the damaged class
-(`damaged_nuts_` vs actual `damaged_nut_`); `prepare_nut_quality.py` resolves it
-without altering the source files.
-
-## Leakage-safe split
-
-All ten views of a physical `nut_id` stay in the same split (`prepare_nut_quality.py`
-groups by `(class, nut_id)` before assigning splits):
-
-| Split | Images | Physical nuts |
-|---|---:|---:|
-| Train | 11,030 | 1,103 |
-| Validation | 2,360 | 236 |
-| Test | 2,380 | 238 |
-
-Audit (`ml/output/nut_quality/audit.json`): **zero** corrupt images, **zero**
-exact duplicates, **zero** physical-nut leakage. The preparation script exits
-non-zero if any of these checks fail.
-
-## Known risks and limitations
-
-- Consistent close-up backgrounds can inflate performance relative to real field
-  photos. An external Samegrelo phone-photo test set is recommended before
-  production (`ml/evaluate_external_test.py`,
-  `sample_data/external_samegrelo_test/`).
-- Ten views improve physical-nut aggregation but are not ten independent samples.
-- No `unknown`/non-nut class exists yet, so out-of-domain inputs are forced into
-  one of the three classes; the app mitigates this with confidence and
-  multi-view agreement thresholds, not a model-level rejection.
-- The dataset captures only **visible** condition: it cannot represent flavor,
-  rancidity, aflatoxins, or invisible internal defects.
-
-## License
-
-Review the source dataset license before redistribution. The plant-health
-candidate media under `sample_data/raw_candidates/` is tracked separately in
-`sources.json` with per-image licensing and is **not** part of this nut-quality
-dataset.
+The historical manifests contain Windows path separators. The current loader normalizes them on all platforms. The separate plant-health candidate collection is excluded.

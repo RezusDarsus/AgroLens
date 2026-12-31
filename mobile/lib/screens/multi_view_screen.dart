@@ -1,348 +1,385 @@
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import '../core/constants.dart';
+import '../core/app_theme.dart';
 import '../models/diagnosis_result.dart';
 import '../services/history_service.dart';
-import '../services/recommendation_service.dart';
-import '../services/result_interpreter.dart';
-import '../services/severity_service.dart';
-import '../services/tflite_classifier_service.dart';
+import '../services/inspection.dart';
+import 'home_screen.dart';
 
-/// Multi-view nut inspection: average the model over 5–10 photos of the SAME
-/// physical nut for a more reliable grade, mirroring how the dataset reaches
-/// ~98.7% physical-nut accuracy by aggregating ten views.
 class MultiViewScreen extends StatefulWidget {
-  const MultiViewScreen({super.key});
+  final InspectionEngine engine;
+  final Translate t;
+  final bool quick;
+  final int? sample;
+  const MultiViewScreen(
+      {super.key,
+      required this.engine,
+      required this.t,
+      required this.quick,
+      this.sample});
   @override
   State<MultiViewScreen> createState() => _MultiViewScreenState();
 }
 
 class _MultiViewScreenState extends State<MultiViewScreen> {
-  final List<XFile> images = [];
-  bool loading = false;
-  String? error;
-  _MultiViewResult? result;
+  final List<({String path, String hash, List<double> scores})> views = [];
+  bool busy = false, saved = false, walkthrough = false;
+  String? problem;
+  Translate get t => widget.t;
+  List<List<double>> get scores => views.map((v) => v.scores).toList();
+  Decision get decision =>
+      widget.quick ? Decision.review : widget.engine.policy.decide(scores);
+  @override
+  void initState() {
+    super.initState();
+    if (widget.sample != null) load(null);
+  }
 
-  Future<void> addFromGallery() async {
+  Future<void> load(ImageSource? source) async {
+    if (busy || views.length >= 10) return;
+    setState(() {
+      busy = true;
+      problem = null;
+    });
     try {
-      final picked = await ImagePicker().pickMultiImage(imageQuality: 90);
-      if (picked.isNotEmpty) {
+      final List<XFile> files = [];
+      if (source == null) {
+        final name = walkthrough
+            ? 'angle_${views.length}.jpg'
+            : '${AppConstants.nutQualityLabels[widget.sample!]}.jpg';
+        final data = await rootBundle.load('assets/demo_images/$name');
+        final f =
+            File('${(await getTemporaryDirectory()).path}/agrolens_$name');
+        await f.writeAsBytes(Uint8List.sublistView(data));
+        files.add(XFile(f.path));
+      } else if (!widget.quick && source == ImageSource.gallery) {
+        files.addAll(await ImagePicker()
+            .pickMultiImage(maxWidth: 1600, maxHeight: 1600));
+      } else {
+        final file = await ImagePicker()
+            .pickImage(source: source, maxWidth: 1600, maxHeight: 1600);
+        if (file != null) files.add(file);
+      }
+      for (final file in files) {
+        if (!mounted ||
+            views.length == 10 ||
+            (!widget.quick && decision != Decision.more)) {
+          break;
+        }
+        final bytes = await file.readAsBytes();
+        final id = sha256.convert(bytes).toString();
+        if (views.any((v) => v.hash == id)) {
+          problem = t('Duplicate skipped. Turn the nut and try again.',
+              'იგივე ფოტო გამოტოვებულია. მოატრიალეთ თხილი.');
+          continue;
+        }
+        final issue = await compute(qualityIssue, bytes);
+        if (issue != null) {
+          problem = issue == 'light'
+              ? t('Retake in even daylight.', 'გადაიღეთ თანაბარ განათებაში.')
+              : t('Retake a sharp close-up with the nut centered.',
+                  'გადაიღეთ მკაფიო ფოტო ახლოდან. თხილი მოაქციეთ ცენტრში.');
+          continue;
+        }
+        if (!mounted) return;
+        final p = await widget.engine.score(file.path);
+        if (!mounted) return;
         setState(() {
-          error = null;
-          for (final x in picked) {
-            if (images.length < AppConstants.multiViewMaxImages) images.add(x);
-          }
+          if (widget.quick) views.clear();
+          views.add((path: file.path, hash: id, scores: p));
+          saved = false;
         });
       }
-    } catch (_) {
-      setState(() => error = 'Could not open the gallery. Check permissions.');
+    } catch (e) {
+      debugPrint('Capture failed: $e');
+      problem = t('Could not read the photo. Try a different JPG or PNG.',
+          'ფოტო ვერ გაიხსნა. სცადეთ სხვა JPG ან PNG.');
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
-  Future<void> addFromCamera() async {
-    if (images.length >= AppConstants.multiViewMaxImages) return;
-    try {
-      final x =
-          await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 90);
-      if (x != null) setState(() => images.add(x));
-    } catch (_) {
-      setState(() => error = 'Could not open the camera. Check permissions.');
-    }
-  }
-
-  Future<void> analyze() async {
-    if (images.length < AppConstants.multiViewMinImages || loading) return;
-    setState(() {
-      loading = true;
-      error = null;
-      result = null;
-    });
-    final tflite = await TFLiteClassifierService.tryCreate(
-      modelAsset: 'assets/nut_quality_model.tflite',
-      labelsAsset: 'assets/nut_quality_labels.txt',
-    );
-    if (tflite == null) {
-      setState(() {
-        error = kIsWeb
-            ? 'Multi-view TFLite inference runs in the Android/iOS app, not the web preview.'
-            : 'The nut-quality model could not be loaded.';
-        loading = false;
+  void discard(int i) => setState(() {
+        views.removeAt(i);
+        problem = null;
+        saved = false;
       });
-      return;
-    }
-    try {
-      const labels = AppConstants.nutQualityLabels;
-      final sums = {for (final l in labels) l: 0.0};
-      final perViewClass = <String>[];
-      for (final x in images) {
-        final p = await tflite.classifyImage(x.path);
-        for (final l in labels) {
-          sums[l] = sums[l]! + (p.probabilities[l] ?? 0);
-        }
-        perViewClass.add(p.classId);
-      }
-      tflite.close();
-      final n = images.length;
-      final avg = {for (final l in labels) l: sums[l]! / n};
-      final top =
-          avg.entries.reduce((a, b) => a.value >= b.value ? a : b);
-      final agree = perViewClass.where((c) => c == top.key).length;
-      final agreementRatio = agree / n;
-
-      var interpretation = ResultInterpreter.interpret(
-        classId: top.key,
-        confidence: top.value,
-        probabilities: avg,
-      );
-      // Low cross-view agreement overrides to manual review regardless of mean.
-      if (agreementRatio < AppConstants.multiViewAgreementThreshold) {
-        interpretation = ResultInterpretation(
-          ResultState.manualReview,
-          'Views disagree — manual inspection recommended',
-          'Only $agree of $n views agree with the averaged result. Re-photograph '
-              'the nut from clearer angles or inspect it by hand.',
-        );
-      }
-      setState(() {
-        result = _MultiViewResult(
-          classId: top.key,
-          confidence: top.value,
-          probabilities: avg,
-          agree: agree,
-          total: n,
-          interpretation: interpretation,
-        );
-        loading = false;
-      });
-    } catch (_) {
-      tflite.close();
-      setState(() {
-        error = 'Analysis failed. Use clear, well-lit photos of one nut.';
-        loading = false;
-      });
-    }
-  }
-
+  int displayed(List<double> mean) =>
+      decision == Decision.damage ? 2 : winner(mean);
   Future<void> save() async {
-    final r = result!;
-    final severity = SeverityService().assess(r.classId, r.confidence);
-    final recommendation =
-        await RecommendationService().get(r.classId, severity.level);
-    await HistoryService().save(DiagnosisResult(
-      crop: 'Hazelnut quality (multi-view)',
-      predictedClass: r.classId,
-      displayName: AppConstants.displayName(r.classId),
-      confidence: r.confidence,
-      severityLevel: severity.level,
-      severityScore: severity.score,
-      recommendationKa: recommendation,
-      createdAt: DateTime.now(),
-      imagePath: images.first.path,
-      resultState: r.interpretation.state.id,
-      advisory: r.interpretation.advisory,
-      viewCount: r.total,
-      agreement: '${r.agree}/${r.total} views agree',
-    ));
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Saved to history.')));
+    if (saved || busy || views.isEmpty) return;
+    setState(() => busy = true);
+    final mean = average(scores);
+    final i = displayed(mean);
+    final name = AppConstants.nutQualityLabels[i];
+    final manual = widget.quick ||
+        decision == Decision.review ||
+        decision == Decision.damage;
+    try {
+      await HistoryService().save(DiagnosisResult(
+          crop: 'Hazelnut',
+          predictedClass: name,
+          displayName: AppConstants.displayName(name),
+          confidence: mean[i],
+          severityLevel: 'unrated',
+          severityScore: 0,
+          recommendationKa: '',
+          createdAt: DateTime.now(),
+          resultState: manual ? 'manual_review_required' : 'confident',
+          viewCount: views.length,
+          agreement:
+              '${scores.where((p) => winner(p) == i).length}/${views.length}',
+          modelVersion: widget.engine.version));
+      saved = true;
+    } catch (_) {
+      problem = t('Could not save locally.', 'ჩანაწერი ვერ შეინახა.');
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final enough = images.length >= AppConstants.multiViewMinImages;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Multi-view nut inspection')),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        const Text(
-          'Capture or select 5–10 photos of the SAME physical nut from different '
-          'angles. Averaging views is more reliable than a single image.',
-          style: TextStyle(height: 1.4),
-        ),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: images.length >= AppConstants.multiViewMaxImages
-                  ? null
-                  : addFromCamera,
-              icon: const Icon(Icons.camera_alt),
-              label: const Text('Camera'),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: images.length >= AppConstants.multiViewMaxImages
-                  ? null
-                  : addFromGallery,
-              icon: const Icon(Icons.photo_library_outlined),
-              label: const Text('Gallery'),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        Text('${images.length} / ${AppConstants.multiViewMaxImages} photos '
-            '(minimum ${AppConstants.multiViewMinImages})'),
+  Widget result() {
+    final mean = average(scores);
+    final i = displayed(mean);
+    final state = decision;
+    final label = state == Decision.more
+        ? t('Another angle needed', 'საჭიროა სხვა კუთხე')
+        : state == Decision.review && !widget.quick
+            ? t('Inspect by hand', 'შეამოწმეთ ხელით')
+            : state == Decision.damage
+                ? t('Possible damage', 'შესაძლო დაზიანება')
+                : nutName(t, i);
+    final advice = widget.quick
+        ? t('One side only. Turn the nut and check for hidden cracks before sorting.',
+            'ჩანს მხოლოდ ერთი მხარე. დახარისხებამდე მოატრიალეთ თხილი და შეამოწმეთ ბზარები.')
+        : switch (state) {
+            Decision.more => t(
+                'Rotate the same nut. Show a different part of the shell.',
+                'მოატრიალეთ იგივე თხილი და აჩვენეთ ნაჭუჭის სხვა ნაწილი.'),
+            Decision.damage => t(
+                'A view suggests damage. Set the nut aside for manual inspection.',
+                'ერთ ხედში ჩანს დაზიანების ნიშნები. ცალკე გადადეთ და ხელით შეამოწმეთ.'),
+            Decision.review => t(
+                'The views do not support a clear result. Check the nut by hand.',
+                'შედეგი გაურკვეველია. თხილი ხელით შეამოწმეთ.'),
+            Decision.kernel => t(
+                'Check the kernel separately. The model cannot assess freshness.',
+                'გული ცალკე შეამოწმეთ. მოდელი ვერ აფასებს სიახლეს.'),
+            _ => t(
+                'No clear surface damage detected. Internal defects may be hidden.',
+                'ზედაპირზე დაზიანება არ ჩანს. შიდა დეფექტი შესაძლოა შეუმჩნეველი იყოს.')
+          };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(label, style: heading),
+      const SizedBox(height: 8),
+      Text(advice, style: copy),
+      const SizedBox(height: 20),
+      Text(
+          widget.quick
+              ? t('Model scores', 'მოდელის ქულები')
+              : t('Mean scores across views', 'ხედების საშუალო ქულები'),
+          style: title),
+      for (int j = 0; j < 3; j++) ...[
         const SizedBox(height: 10),
-        if (images.isNotEmpty)
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4, crossAxisSpacing: 6, mainAxisSpacing: 6),
-            itemCount: images.length,
-            itemBuilder: (_, i) => Stack(fit: StackFit.expand, children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: kIsWeb
-                    ? Image.network(images[i].path, fit: BoxFit.cover)
-                    : Image.file(File(images[i].path), fit: BoxFit.cover),
-              ),
-              Positioned(
-                top: 0,
-                right: 0,
-                child: GestureDetector(
-                  onTap: () => setState(() => images.removeAt(i)),
-                  child: const CircleAvatar(
-                    radius: 11,
-                    backgroundColor: Colors.black54,
-                    child: Icon(Icons.close, size: 14, color: Colors.white),
-                  ),
-                ),
-              ),
-            ]),
-          ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Text(error!, style: const TextStyle(color: Colors.red)),
-          ),
+        Row(children: [
+          Expanded(child: Text(nutName(t, j))),
+          Text('${(mean[j] * 100).toStringAsFixed(1)}%')
+        ]),
+        const SizedBox(height: 5),
+        LinearProgressIndicator(
+            value: mean[j],
+            minHeight: 7,
+            borderRadius: BorderRadius.circular(12),
+            color: j == 2 ? const Color(0xffb35218) : AppTheme.green,
+            backgroundColor: const Color(0xffe1e8e1))
+      ],
+      const SizedBox(height: 14),
+      if (!widget.quick)
+        Text(
+            '${t("Peak damage score", "დაზიანების უმაღლესი ქულა")}  ${(scores.map((e) => e[2]).reduce((a, b) => a > b ? a : b) * 100).round()}%',
+            style: copy),
+      if (state != Decision.more && widget.sample == null && !walkthrough) ...[
         const SizedBox(height: 16),
         FilledButton.icon(
-          onPressed: enough && !loading ? analyze : null,
-          icon: loading
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.auto_awesome),
-          label: Text(loading
-              ? 'Averaging ${images.length} views…'
-              : 'Analyze ${images.length} views'),
-        ),
-        if (result != null) ...[
-          const SizedBox(height: 20),
-          _ResultPanel(result: result!, onSave: save),
-        ],
-      ]),
-    );
+            onPressed: saved || busy ? null : save,
+            icon: Icon(saved ? Icons.check : Icons.bookmark_border),
+            label: Text(saved
+                ? t('Saved', 'შენახულია')
+                : t('Save inspection', 'შედეგის შენახვა')))
+      ],
+      if (widget.sample != null)
+        Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text(
+                '${t("Dataset label", "მონაცემთა ეტიკეტი")} · ${nutName(t, widget.sample!)}',
+                style: copy)),
+      if (state != Decision.more)
+        TextButton(
+            onPressed: busy ? null : () => Navigator.pop(context),
+            child: Text(t('Done', 'დასრულება')))
+    ]);
   }
-}
-
-class _MultiViewResult {
-  final String classId;
-  final double confidence;
-  final Map<String, double> probabilities;
-  final int agree;
-  final int total;
-  final ResultInterpretation interpretation;
-  const _MultiViewResult({
-    required this.classId,
-    required this.confidence,
-    required this.probabilities,
-    required this.agree,
-    required this.total,
-    required this.interpretation,
-  });
-}
-
-class _ResultPanel extends StatelessWidget {
-  final _MultiViewResult result;
-  final VoidCallback onSave;
-  const _ResultPanel({required this.result, required this.onSave});
 
   @override
   Widget build(BuildContext context) {
-    final state = result.interpretation.state;
-    final color = switch (state) {
-      ResultState.uncertain => const Color(0xFFFFC83D),
-      ResultState.manualReview => const Color(0xFFFF8A4C),
-      ResultState.confident => const Color(0xFF7CC47F),
-    };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Averaged result',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          Text(AppConstants.displayName(result.classId),
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Text('${(result.confidence * 100).round()}% averaged confidence'),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-                color: color.withValues(alpha: .2),
-                borderRadius: BorderRadius.circular(8)),
-            child: Text('${result.agree}/${result.total} views agree',
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          const SizedBox(height: 16),
-          for (final l in AppConstants.nutQualityLabels)
-            _Bar(label: AppConstants.displayName(l), value: result.probabilities[l] ?? 0),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-                color: color.withValues(alpha: .15),
-                border: Border.all(color: color),
-                borderRadius: BorderRadius.circular(12)),
-            child: Text(result.interpretation.advisory,
-                style: const TextStyle(height: 1.4)),
-          ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: onSave,
-            icon: const Icon(Icons.bookmark_add_outlined),
-            label: const Text('Save result to history'),
-          ),
-        ]),
-      ),
-    );
+    final canAdd =
+        widget.sample == null && (widget.quick || decision == Decision.more);
+    return Scaffold(
+        appBar: AppBar(
+            title: Text(widget.sample != null
+                ? t('Sample preview', 'ნიმუში')
+                : widget.quick
+                    ? t('Single photo', 'ერთი ფოტო')
+                    : t('Guided inspection', 'შემოწმება'))),
+        body: SafeArea(
+            child: Center(
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                        children: [
+                          if (views.isEmpty) ...[
+                            const SizedBox(height: 16),
+                            Container(
+                                height: 220,
+                                decoration: BoxDecoration(
+                                    color: const Color(0xffe4eddf),
+                                    borderRadius: BorderRadius.circular(26)),
+                                child: const Center(
+                                    child: Icon(Icons.center_focus_strong,
+                                        size: 105, color: AppTheme.green))),
+                            const SizedBox(height: 24),
+                            Text(t('One nut, up close', 'ერთი თხილი ახლოდან'),
+                                style: heading),
+                            const SizedBox(height: 10),
+                            Text(
+                                t('Use a plain background and soft daylight. Fill the frame with one hazelnut. Other objects may be misclassified.',
+                                    'გამოიყენეთ სადა ფონი და ბუნებრივი შუქი. კადრი შეავსეთ ერთი თხილით. სხვა საგნებზე შედეგი არასანდოა.'),
+                                style: copy),
+                            if (!widget.quick)
+                              Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                      t('Use up to 10 angles. Inspection stops when the model reaches a decision.',
+                                          'გადაიღეთ მაქსიმუმ 10 კუთხიდან. გადაწყვეტილების მიღებისას შემოწმება შეწყდება.'),
+                                      style: copy))
+                          ],
+                          if (views.isNotEmpty) ...[
+                            ClipRRect(
+                                borderRadius: BorderRadius.circular(22),
+                                child: Image.file(File(views.last.path),
+                                    height: 195,
+                                    fit: BoxFit.contain,
+                                    cacheWidth: 560)),
+                            if (!widget.quick) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                  '${views.length} / 10  ${t("views", "ხედი")}',
+                                  style: title),
+                              Wrap(spacing: 7, runSpacing: 6, children: [
+                                for (int j = 0; j < views.length; j++)
+                                  IconButton(
+                                      tooltip: t('Remove angle', 'ხედის წაშლა'),
+                                      padding: EdgeInsets.zero,
+                                      onPressed: busy || walkthrough
+                                          ? null
+                                          : () => discard(j),
+                                      icon: Stack(children: [
+                                        ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            child: Image.file(
+                                                File(views[j].path),
+                                                width: 54,
+                                                height: 54,
+                                                fit: BoxFit.cover,
+                                                cacheWidth: 108)),
+                                        const Positioned(
+                                            right: 0,
+                                            child: CircleAvatar(
+                                                radius: 9,
+                                                backgroundColor: AppTheme.green,
+                                                child: Icon(Icons.close,
+                                                    color: Colors.white,
+                                                    size: 13)))
+                                      ]))
+                              ])
+                            ],
+                            const SizedBox(height: 16)
+                          ],
+                          if (busy)
+                            const Padding(
+                                padding: EdgeInsets.only(top: 12),
+                                child: LinearProgressIndicator()),
+                          if (problem != null)
+                            Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                child: Text(problem!,
+                                    style: const TextStyle(
+                                        color: Color(0xff953918)))),
+                          if (walkthrough)
+                            Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                                child: Text(
+                                    t('Held-out sample · Nut 105 · Güneş V2',
+                                        'საცდელი ნიმუში · თხილი 105 · Güneş V2'),
+                                    style: copy)),
+                          if (canAdd && walkthrough)
+                            FilledButton.icon(
+                                onPressed: busy ? null : () => load(null),
+                                icon: const Icon(Icons.rotate_90_degrees_ccw),
+                                label: Text(
+                                    t('Show next angle', 'შემდეგი კუთხე'))),
+                          if (canAdd && !walkthrough) ...[
+                            const SizedBox(height: 18),
+                            Row(children: [
+                              Expanded(
+                                  child: FilledButton.icon(
+                                      onPressed: busy
+                                          ? null
+                                          : () => load(ImageSource.camera),
+                                      icon:
+                                          const Icon(Icons.camera_alt_outlined),
+                                      label: Text(t('Camera', 'კამერა')))),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                  child: OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(80, 56)),
+                                      onPressed: busy
+                                          ? null
+                                          : () => load(ImageSource.gallery),
+                                      icon: const Icon(Icons.photo_outlined),
+                                      label: Text(t('Gallery', 'გალერეა'))))
+                            ]),
+                            const SizedBox(height: 18)
+                          ],
+                          if (!widget.quick &&
+                              views.isEmpty &&
+                              !busy &&
+                              !walkthrough)
+                            TextButton.icon(
+                                onPressed: () {
+                                  walkthrough = true;
+                                  load(null);
+                                },
+                                icon: const Icon(Icons.play_circle_outline),
+                                label: Text(
+                                    t('Try a guided sample', 'სცადეთ ნიმუში'))),
+                          if (!busy && views.isNotEmpty) result(),
+                          if (problem != null && widget.sample != null)
+                            TextButton(
+                                onPressed: busy ? null : () => load(null),
+                                child: Text(t('Retry', 'ხელახლა')))
+                        ])))));
   }
-}
-
-class _Bar extends StatelessWidget {
-  final String label;
-  final double value;
-  const _Bar({required this.label, required this.value});
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Flexible(child: Text(label)),
-            Text('${(value * 100).round()}%'),
-          ]),
-          const SizedBox(height: 4),
-          LinearProgressIndicator(
-            value: value,
-            minHeight: 9,
-            borderRadius: BorderRadius.circular(6),
-          ),
-        ]),
-      );
 }

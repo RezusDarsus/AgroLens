@@ -1,78 +1,122 @@
-"""Audit and group-split the 10-view nut-quality dataset by physical nut ID."""
+"""Verify Güneş V2 and reproduce the immutable split without overwriting it."""
+
 import argparse
-import csv
-import hashlib
-import json
 import random
-from collections import Counter, defaultdict
+import shutil
+import zipfile
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
 from PIL import Image
+from quality import (
+    BASE,
+    LABELS,
+    RAW,
+    ROOT,
+    RUNS,
+    SPLITS,
+    csv_out,
+    manifests,
+    read_csv,
+    sha,
+    validate,
+    write,
+)
 
-CLASSES = ['quality_nuts', 'nuts_kernel', 'damaged_nuts']
+DIGEST = "b7c1b3ea9d1d1aec7252966d59ef2fc84d6d60a670eeecd4f8b1868de2a7ff31"
 
-def inspect(item):
-    path, row = item
-    try:
-        with Image.open(path) as image:
-            image.verify()
-        return row, hashlib.sha256(path.read_bytes()).hexdigest(), None
-    except Exception as exc:
-        return row, None, str(exc)
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument('--root', default='../sample_data/raw_candidates/nuts')
-    p.add_argument('--seed', type=int, default=42)
-    p.add_argument('--output', default='output/nut_quality')
-    args = p.parse_args()
-    project = Path(__file__).resolve().parents[1]
-    root = (Path(__file__).parent / args.root).resolve()
-    output = (Path(__file__).parent / args.output).resolve(); output.mkdir(parents=True, exist_ok=True)
-    rows = list(csv.DictReader((root / 'nuts.csv').open(encoding='utf-8-sig')))
-    normalized = []
-    for row in rows:
-        label = row['nut_class_name']; path = root / label / row['nut_image_name']
-        if not path.exists() and label == 'damaged_nuts':
-            path = root / label / row['nut_image_name'].replace('damaged_nuts_', 'damaged_nut_')
-        normalized.append((path, {'file': str(path.relative_to(project)), 'label': label,
-                                  'label_id': CLASSES.index(label), 'nut_id': row['nut_id']}))
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        inspected = list(pool.map(inspect, normalized))
-    corrupt = []; exact_seen = {}; valid = []
-    for row, digest, error in inspected:
-        if error: corrupt.append({**row, 'error': error}); continue
-        if digest in exact_seen:
-            # Keep one byte-identical image. Record rather than copy/delete originals.
-            continue
-        exact_seen[digest] = row['file']; valid.append(row)
+def extract(archive, root):
+    if sha(archive) != DIGEST:
+        raise ValueError("Expected the published inner nuts.zip (Güneş V2)")
+    with zipfile.ZipFile(archive) as z:
+        for member in z.infolist():
+            parts = Path(member.filename).parts
+            if member.is_dir() or not parts:
+                continue
+            if parts[0] == "nuts":
+                parts = parts[1:]
+            dest = root.joinpath(*parts)
+            if not dest.resolve().is_relative_to(root.resolve()):
+                raise ValueError(dest)
+            if dest.exists():
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(member) as source, dest.open("xb") as target:
+                shutil.copyfileobj(source, target)
 
+
+def inspect(row):
+    path = ROOT / row["file"]
+    with Image.open(path) as im:
+        im.load()
+    return sha(path)
+
+
+def prepare(root, out, seed):
     groups = defaultdict(list)
-    for row in valid: groups[(row['label'], row['nut_id'])].append(row)
-    rng = random.Random(args.seed); splits = {'train': [], 'val': [], 'test': []}; group_counts = {}
-    for label in CLASSES:
-        keys = [key for key in groups if key[0] == label]; rng.shuffle(keys)
-        n = len(keys); train_end = round(n * .70); val_end = train_end + round(n * .15)
-        assignments = {'train': keys[:train_end], 'val': keys[train_end:val_end], 'test': keys[val_end:]}
-        group_counts[label] = {split: len(keys_) for split, keys_ in assignments.items()}
-        for split, keys_ in assignments.items():
-            for key in keys_: splits[split].extend(groups[key])
+    for row in read_csv(root / "nuts.csv"):
+        label = row["nut_class_name"]
+        fname = row["nut_image_name"].replace("damaged_nuts_", "damaged_nut_")
+        file = (root / label / fname).resolve().relative_to(ROOT).as_posix()
+        groups[label, row["nut_id"]].append(
+            dict(
+                file=file,
+                label=label,
+                label_id=str(LABELS.index(label)),
+                nut_id=row["nut_id"],
+            )
+        )
+    rng = random.Random(seed)
+    data = {s: [] for s in SPLITS}
+    for label in LABELS:
+        keys = [k for k in groups if k[0] == label]
+        rng.shuffle(keys)
+        a = round(len(keys) * 0.70)
+        b = a + round(len(keys) * 0.15)
+        for split, part in zip(SPLITS, [keys[:a], keys[a:b], keys[b:]]):
+            data[split].extend(r for k in part for r in groups[k])
+    n = validate(data)
+    rows = sum(data.values(), [])
+    if n != 1577 or len(rows) != 15770:
+        raise ValueError("Unexpected dataset size")
+    same = data == manifests()
+    if seed == 42 and not same:
+        raise ValueError("Split differs from recorded baseline")
+    if out.resolve() == BASE.resolve():
+        raise ValueError("Protected baseline")
+    with ThreadPoolExecutor(4) as pool:
+        hashes = list(pool.map(inspect, rows))
+    if len(set(hashes)) != len(rows):
+        raise ValueError("Duplicate images")
+    for s in SPLITS:
+        csv_out(out / f"{s}.csv", data[s])
+    csv_out(
+        out / "checksums.csv",
+        [dict(file=r["file"], sha256=h) for r, h in zip(rows, hashes)],
+    )
+    report = dict(
+        seed=seed,
+        images=len(rows),
+        nuts=n,
+        exact_duplicates=0,
+        overlap=0,
+        unreadable=0,
+        baseline_match=same,
+        checksums_sha256=sha(out / "checksums.csv"),
+    )
+    write(out / "audit.json", report)
+    print(report)
 
-    fields = ['file', 'label', 'label_id', 'nut_id']
-    for split, items in splits.items():
-        with (output / f'{split}.csv').open('w', newline='', encoding='utf-8') as handle:
-            writer = csv.DictWriter(handle, fieldnames=fields); writer.writeheader(); writer.writerows(items)
-    leakage = set((r['label'], r['nut_id']) for r in splits['train']) & set((r['label'], r['nut_id']) for r in splits['test'])
-    report = {
-        'source_rows': len(rows), 'valid_unique_images': len(valid),
-        'exact_duplicates_excluded': len(rows) - len(valid) - len(corrupt), 'corrupt': corrupt,
-        'physical_nuts': len(groups), 'group_counts': group_counts,
-        'image_counts': {split: dict(Counter(r['label'] for r in items)) for split, items in splits.items()},
-        'group_leakage_count': len(leakage), 'seed': args.seed,
-    }
-    (output / 'audit.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
-    print(json.dumps(report, indent=2))
-    if corrupt or leakage: raise SystemExit('AUDIT FAILED')
-    print('AUDIT PASSED: all views of each physical nut stay in one split.')
 
-if __name__ == '__main__': main()
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--archive", type=Path)
+    p.add_argument("--root", type=Path, default=RAW)
+    p.add_argument("--output", type=Path, default=RUNS / "data")
+    p.add_argument("--seed", type=int, default=42)
+    a = p.parse_args()
+    if a.archive:
+        extract(a.archive, a.root)
+    prepare(a.root, a.output, a.seed)

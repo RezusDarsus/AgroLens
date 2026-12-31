@@ -31,10 +31,11 @@ class _DemoSamplesScreenState extends State<DemoSamplesScreen> {
       labelsAsset: 'assets/nut_quality_labels.txt',
     );
     if (classifier == null) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content:
                 Text('Native TFLite demo requires the Android or iOS app.')));
+      }
       setState(() => loading = null);
       return;
     }
@@ -65,9 +66,10 @@ class _DemoSamplesScreenState extends State<DemoSamplesScreen> {
         imagePath: file.path,
         resultState: interpretation.state.id,
         advisory: interpretation.advisory);
-    if (mounted)
+    if (mounted) {
       Navigator.push(context,
           MaterialPageRoute(builder: (_) => ResultScreen(result: result)));
+    }
     if (mounted) setState(() => loading = null);
   }
 

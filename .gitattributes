@@ -1,0 +1,7 @@
+experiments/results/** -text whitespace=cr-at-eol
+*.tflite binary
+*.png binary
+*.jpg binary
+*.npz binary
+*.pdf binary
+*.mp4 binary

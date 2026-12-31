@@ -17,8 +17,9 @@ class SeverityService {
   };
   SeverityAssessment assess(String classId, double confidence) {
     if ({'healthy', 'quality_nuts', 'nuts_kernel'}.contains(classId) &&
-        confidence >= .65)
+        confidence >= .65) {
       return SeverityAssessment(.7 * confidence + .3 * .05, 'low');
+    }
     final score = (.7 * confidence + .3 * (risks[classId] ?? .5)).clamp(
       0.0,
       1.0,

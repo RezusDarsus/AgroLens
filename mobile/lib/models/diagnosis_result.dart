@@ -19,6 +19,7 @@ class DiagnosisResult {
   final int viewCount;
 
   /// "8/10 views agree" style text for multi-view results (null otherwise).
+  final String? modelVersion;
   final String? agreement;
 
   const DiagnosisResult({
@@ -34,6 +35,7 @@ class DiagnosisResult {
     this.resultState = 'confident',
     this.advisory = '',
     this.viewCount = 1,
+    this.modelVersion,
     this.agreement,
   });
 
@@ -50,6 +52,7 @@ class DiagnosisResult {
         'resultState': resultState,
         'advisory': advisory,
         'viewCount': viewCount,
+        'modelVersion': modelVersion,
         'agreement': agreement,
       };
 
@@ -66,6 +69,7 @@ class DiagnosisResult {
         resultState: j['resultState'] ?? 'confident',
         advisory: j['advisory'] ?? '',
         viewCount: (j['viewCount'] as num?)?.toInt() ?? 1,
+        modelVersion: j['modelVersion'],
         agreement: j['agreement'],
       );
 }

@@ -1,0 +1,30 @@
+{
+  "source": "folded.keras",
+  "sha256": "02cb9d3faa7843f8393b7c2ab384f9dfde44fc1c4e19a4984e4cf5819b9b3265",
+  "labels": [
+    "quality_nuts",
+    "nuts_kernel",
+    "damaged_nuts"
+  ],
+  "seed": 42,
+  "calibration_objects": 300,
+  "counts": {
+    "quality_nuts": 100,
+    "nuts_kernel": 100,
+    "damaged_nuts": 100
+  },
+  "models": {
+    "float32": {
+      "sha256": "9839b61bf4ecc3791a84a10a066349a88aca35c279103a91eda272cb58a842b9",
+      "bytes": 8871800
+    },
+    "dynamic_range": {
+      "sha256": "77ae7e87fbaee431ad3629eb9e1ebb3f3c388bc726a46e45b523689a19f5d013",
+      "bytes": 2502352
+    },
+    "int8": {
+      "sha256": "be96d7b7fa40a6f030b47a9ccecae05bde4332bb7983b1103580f57fbd0a8503",
+      "bytes": 2705400
+    }
+  }
+}

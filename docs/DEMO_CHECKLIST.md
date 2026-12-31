@@ -1,41 +1,9 @@
-# AgroLens Samegrelo — Demo Checklist
+# Interview demonstration
 
-Run through this before presenting. The app is offline; no network is required.
+1. Open AgroLens and check the offline model status. Switch between Georgian and English.
+2. Choose **Start inspection** and **Try a guided sample**. Explain why a clean first view can conceal a defect. Add angles until the rule stops. This is a held-out example from the public dataset.
+3. Return home and inspect the damaged sample. Show the difference between the single-view estimate and its dataset label. The full class score distribution matters when evidence is ambiguous.
+4. Open **Research** and explain grouping by physical nut. Show the [paired comparison](TECHNICAL_REPORT.md) and the [Grad-CAM failure example](../experiments/results/explain/attribution.png).
+5. For personal inspections, select real photographs from the same nut. Removing a view recalculates the decision. Review the saved summary under History and use Settings to clear local records.
 
-## One-time setup
-
-```powershell
-cd mobile
-flutter pub get
-flutter run            # Android/iOS device or emulator (TFLite needs native)
-```
-
-The nut-quality model is already bundled at `mobile/assets/nut_quality_model.tflite`.
-Web preview runs the UI but not TFLite inference (use a device for inference).
-
-## Live demo steps
-
-- [ ] **App opens** to the AgroLens home screen.
-- [ ] **Model loads** — "Trained model verified • 94.79% single-view test accuracy"
-      appears under *Inspect Nut Quality*. (If it instead shows a demo notice,
-      the integrity check failed — re-run `export_nut_quality_tflite.py`.)
-- [ ] **Single-image mode works** — *Inspect Nut Quality (single image)* →
-      pick/take a nut photo → Analyze → result screen shows class + confidence.
-- [ ] **Decision states show** — a clear nut gives *Confident*; a blurry/low-confidence
-      photo gives *Uncertain — retake photo*; a quality nut with visible damage gives
-      *Possible damage — manual inspection recommended*.
-- [ ] **Multi-view mode works** — *Multi-view Nut Inspection* → add 5–10 photos of
-      one nut → Analyze → averaged prediction, probability bars, and "X/10 views agree".
-- [ ] **Result screen shows recommendation** — Georgian guidance + safety warning.
-- [ ] **History saves** — save a result, open *Diagnosis History*, see it listed.
-- [ ] **About screen explains limitations** — scope statement + single-view risk.
-- [ ] **Model card exists** — `docs/MODEL_CARD_NUT_QUALITY.md`.
-- [ ] **Dataset card exists** — `docs/DATASET_CARD_NUT_QUALITY.md`.
-
-## Talking points
-
-- One canonical label system everywhere: `quality_nuts`, `nuts_kernel`, `damaged_nuts`.
-- 94.79% single-image / 98.74% physical-nut (multi-view) accuracy; macro F1 ≈ 0.9874.
-- Leakage-safe split by physical nut; audited 0 corrupt / 0 duplicate / 0 leakage.
-- Main risk: in single-view mode a damaged nut can read as quality — multi-view fixes most of it.
-- Scope: close-up quality grading only — not leaf disease, fungal spot, stink-bug, or fruit rot.
+Keep the scope precise. This is experimental visual triage, with no verified Georgian field accuracy or internal defect detection. Explain why deferrals reduce coverage and why the new study reports decoder sensitivity.

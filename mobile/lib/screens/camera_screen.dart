@@ -28,11 +28,12 @@ class _CameraScreenState extends State<CameraScreen> {
   Future<void> pick(ImageSource source) async {
     try {
       final x = await ImagePicker().pickImage(source: source, imageQuality: 90);
-      if (x != null)
+      if (x != null) {
         setState(() {
           image = x;
           error = null;
         });
+      }
     } catch (_) {
       setState(
         () => error = 'Could not access ${source.name}. Check app permissions.',
@@ -112,17 +113,19 @@ class _CameraScreenState extends State<CameraScreen> {
         resultState: interpretation?.state.id ?? 'confident',
         advisory: interpretation?.advisory ?? '',
       );
-      if (mounted)
+      if (mounted) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => ResultScreen(result: result)),
         );
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = 'Analysis failed. Please try another clear image.';
           loading = false;
         });
+      }
     }
   }
 

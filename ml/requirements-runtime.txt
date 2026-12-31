@@ -1,0 +1,8 @@
+# Recreate the measurement environment with Python 3.14.
+ai-edge-litert==2.2.0
+numpy==2.5.2
+scipy==1.18.1
+pillow==13.0.0
+scikit-image==0.26.0
+matplotlib==3.11.2
+reportlab==5.1.3

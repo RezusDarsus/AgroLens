@@ -1,17 +1,18 @@
 name: agrolens_samegrelo
-description: Offline hazelnut health diagnostic MVP.
+description: Offline multi-view hazelnut inspection for Samegrelo.
 publish_to: none
-version: 1.0.0+1
+version: 2.0.0+2
 environment:
-  sdk: '>=3.3.0 <4.0.0'
+  sdk: '>=3.12.0 <4.0.0'
 dependencies:
   flutter:
     sdk: flutter
+  crypto: ^3.0.6
   image: ^4.2.0
   image_picker: ^1.1.2
   path_provider: ^2.1.4
   shared_preferences: ^2.3.2
-  tflite_flutter: ^0.11.0
+  tflite_flutter: ^0.12.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -21,9 +22,9 @@ flutter:
   assets:
     - assets/labels.txt
     - assets/recommendations_ka.json
+    - assets/policy.json
     - assets/nut_quality_model.tflite
     - assets/nut_quality_labels.txt
     - assets/nut_quality_display_labels.json
     - assets/demo/
     - assets/demo_images/
-    # Add assets/agrolens_model.tflite here after running export_tflite.py.

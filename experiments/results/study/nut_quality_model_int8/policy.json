@@ -1,0 +1,13 @@
+{
+  "labels": [
+    "quality_nuts",
+    "nuts_kernel",
+    "damaged_nuts"
+  ],
+  "model_sha256": "acb10456ac5dc642b0f324d9c160c36a37d76d3580e432aabeeaa113f2176087",
+  "temperature": 2.1043110877507654,
+  "minimum": 7,
+  "veto": 0.25,
+  "flag": 0.9,
+  "confidence": 0.75
+}

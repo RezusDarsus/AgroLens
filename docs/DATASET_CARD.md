@@ -1,3 +1,5 @@
+> **Archived plant-health prototype.** See the [current nut inspection study](TECHNICAL_REPORT.md) and [dataset card](DATASET_CARD_NUT_QUALITY.md) for the trained application.
+
 # AgroLens Dataset Card
 
 ## Nut-quality dataset

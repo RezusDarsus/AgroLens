@@ -1,0 +1,58 @@
+{
+  "name": "efficientnet_b0",
+  "torch": "2.14.0+cu130",
+  "vision": "0.29.0+cu130",
+  "device": "cuda",
+  "weights": "EfficientNet_B0_Weights.IMAGENET1K_V1",
+  "epochs": 12,
+  "parameters": 4007548,
+  "median_ms_per_image_batched": 2.4727234376769047,
+  "batch": 32,
+  "trials": [
+    {
+      "seed": 7,
+      "epoch": 12,
+      "head_sha": "e91f7a6338e95d6954e591ed2c6aed5668b0ebdea062ec95bc11b01e225b0499",
+      "image_accuracy": 0.9920168067226891,
+      "nut_accuracy": 1.0,
+      "damage_recall": 1.0,
+      "false_accept": 0.0
+    },
+    {
+      "seed": 42,
+      "epoch": 12,
+      "head_sha": "b0e6ab1c4ac790a32b2b00df6d8710f99bb5cc57cd56ba875f84dafa63ffd6a8",
+      "image_accuracy": 0.9936974789915967,
+      "nut_accuracy": 1.0,
+      "damage_recall": 1.0,
+      "false_accept": 0.0
+    },
+    {
+      "seed": 2026,
+      "epoch": 11,
+      "head_sha": "a0a452375f5e8d2d55e346dd177f4cd7c6874de2fa18626c3c379ed14e6ee289",
+      "image_accuracy": 0.9941176470588236,
+      "nut_accuracy": 1.0,
+      "damage_recall": 1.0,
+      "false_accept": 0.0
+    }
+  ],
+  "stats": {
+    "image_accuracy": {
+      "mean": 0.9932773109243698,
+      "sd": 0.0011116602147330174
+    },
+    "nut_accuracy": {
+      "mean": 1.0,
+      "sd": 0.0
+    },
+    "damage_recall": {
+      "mean": 1.0,
+      "sd": 0.0
+    },
+    "false_accept": {
+      "mean": 0.0,
+      "sd": 0.0
+    }
+  }
+}

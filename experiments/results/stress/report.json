@@ -1,0 +1,30 @@
+{
+  "skimage": "0.26.0",
+  "groups": {
+    "blank": {
+      "n": 5,
+      "quality_rejected": 5,
+      "high_score_after_gate": 0
+    },
+    "blur": {
+      "n": 238,
+      "quality_rejected": 238,
+      "high_score_after_gate": 0
+    },
+    "dark": {
+      "n": 238,
+      "quality_rejected": 238,
+      "high_score_after_gate": 0
+    },
+    "other": {
+      "n": 14,
+      "quality_rejected": 1,
+      "high_score_after_gate": 2
+    },
+    "reference": {
+      "n": 238,
+      "quality_rejected": 0,
+      "high_score_after_gate": 172
+    }
+  }
+}

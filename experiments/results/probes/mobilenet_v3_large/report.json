@@ -1,0 +1,58 @@
+{
+  "name": "mobilenet_v3_large",
+  "torch": "2.14.0+cu130",
+  "vision": "0.29.0+cu130",
+  "device": "cuda",
+  "weights": "MobileNet_V3_Large_Weights.IMAGENET1K_V2",
+  "epochs": 12,
+  "parameters": 2971952,
+  "median_ms_per_image_batched": 2.356159374926392,
+  "batch": 32,
+  "trials": [
+    {
+      "seed": 7,
+      "epoch": 12,
+      "head_sha": "fb0a649c2b8309d66648047d56c0b3dd42e17f04b9956d728c3f8ba40f05ba79",
+      "image_accuracy": 0.9941176470588236,
+      "nut_accuracy": 1.0,
+      "damage_recall": 1.0,
+      "false_accept": 0.0
+    },
+    {
+      "seed": 42,
+      "epoch": 12,
+      "head_sha": "832288c9ff4bf9eb6f3bdf91719a8db85f8046a4fb98b05420e910308fc57c73",
+      "image_accuracy": 0.992436974789916,
+      "nut_accuracy": 1.0,
+      "damage_recall": 1.0,
+      "false_accept": 0.0
+    },
+    {
+      "seed": 2026,
+      "epoch": 12,
+      "head_sha": "48eaa7d14465ddb9228ccbd565bff951133d53249c5bdc96bf7ddf50da2a73fd",
+      "image_accuracy": 0.9928571428571429,
+      "nut_accuracy": 1.0,
+      "damage_recall": 1.0,
+      "false_accept": 0.0
+    }
+  ],
+  "stats": {
+    "image_accuracy": {
+      "mean": 0.9931372549019608,
+      "sd": 0.0008746495796076157
+    },
+    "nut_accuracy": {
+      "mean": 1.0,
+      "sd": 0.0
+    },
+    "damage_recall": {
+      "mean": 1.0,
+      "sd": 0.0
+    },
+    "false_accept": {
+      "mean": 0.0,
+      "sd": 0.0
+    }
+  }
+}

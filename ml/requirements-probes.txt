@@ -1,0 +1,5 @@
+# Python 3.14. Install separately from the TensorFlow environment.
+torch==2.14.0
+torchvision==0.29.0
+numpy==2.5.2
+pillow==13.0.0

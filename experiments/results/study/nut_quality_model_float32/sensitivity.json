@@ -1,0 +1,38 @@
+{
+  "recorded": {
+    "accuracy": 0.9117647058823529,
+    "in_shell_accuracy": 0.949685534591195,
+    "damage_recall": 0.9615384615384616,
+    "false_accept": 0.01282051282051282,
+    "false_flag": 0.0,
+    "review_rate": 0.08403361344537816,
+    "mean_views": 4.676470588235294
+  },
+  "reversed": {
+    "accuracy": 0.9159663865546218,
+    "in_shell_accuracy": 0.9685534591194969,
+    "damage_recall": 0.9743589743589743,
+    "false_accept": 0.0,
+    "false_flag": 0.0,
+    "review_rate": 0.08403361344537816,
+    "mean_views": 4.420168067226891
+  },
+  "tensorflow_decode": {
+    "mean_absolute_rgb_change": 1.8141970878753286,
+    "image_accuracy": 0.9478991596638655,
+    "top_label_changes": 19,
+    "nut_metrics": {
+      "accuracy": 0.9873949579831933,
+      "in_shell_accuracy": 0.9811320754716981,
+      "damage_recall": 0.9615384615384616,
+      "false_accept": 0.038461538461538464,
+      "false_flag": 0.0,
+      "review_rate": 0.0
+    },
+    "errors": [
+      "1295",
+      "1387",
+      "1556"
+    ]
+  }
+}
