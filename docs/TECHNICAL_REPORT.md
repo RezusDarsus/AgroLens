@@ -1,6 +1,6 @@
 # How many views are enough?
 
-[Five-page research brief](AgroLens-study.pdf) · [Per-nut outcomes](../experiments/results/study/nut_quality_model_float32/nuts.csv) · [Code](../ml/study.py)
+[Per-nut outcomes](../experiments/results/study/nut_quality_model_float32/nuts.csv) · [Code](../ml/study.py)
 
 ## Question
 

@@ -14,7 +14,7 @@ python ml/study.py --folder experiments/results/benchmark --models nut_quality_m
 python ml/report.py
 ```
 
-The verification command checks the entire published file inventory and recomputes the fixed ten-view results. The study command recalculates the temperature, selects the rule from validation scores and regenerates the subset and paired bootstrap analysis from saved per-image scores. The report command uses the published results, not scratch outputs. Continuous integration uses the same analysis path.
+The verification command checks the entire published file inventory and recomputes the fixed ten-view results. The study command recalculates the temperature, selects the rule from validation scores and regenerates the subset and paired bootstrap analysis from saved per-image scores. The plotting command uses the published results. Continuous integration uses the same analysis path.
 
 ## Exact data and model inputs
 
@@ -70,7 +70,7 @@ Optional full training from ImageNet in the TensorFlow environment uses `python 
 
 ## Update a release intentionally
 
-After running the full pipeline, `python ml/publish_results.py` refreshes the public snapshot and its checksum inventory. `python ml/report.py` regenerates the PDF and budget graph. Review all editorial claims against any changed measurements. `python ml/promote.py` copies the exact Float32 model and paired policy to Flutter, including numerical test fixtures. The bundled Android path requires Float32 input and output. Do not copy an INT8 file into its place. Run both test suites and update the research text before sharing changed weights.
+After running the full pipeline, `python ml/publish_results.py` refreshes the public snapshot and its checksum inventory. `python ml/report.py` regenerates the view-budget graph. Review all editorial claims against any changed measurements. `python ml/promote.py` copies the exact Float32 model and paired policy to Flutter, including numerical test fixtures. The bundled Android path requires Float32 input and output. Do not copy an INT8 file into its place. Run both test suites and update the research text before sharing changed weights.
 
 ## Field data
 

@@ -56,7 +56,7 @@ def package(target):
         for item in [
             "README.md",
             "mobile/assets/policy.json",
-            "docs/AgroLens-study.pdf",
+            "docs/view-budget.png",
             "docs/screens/home.png",
             "docs/screens/angles.png",
             "docs/screens/result.png",

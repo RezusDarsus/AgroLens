@@ -4,7 +4,7 @@
 
 A clean side can hide a damaged shell. AgroLens uses an offline MobileNetV2 classifier to decide whether to request another angle, return a classification or refer a hazelnut for human review. The Flutter app provides guidance in English and Georgian.
 
-[Research brief (5-page PDF)](docs/AgroLens-study.pdf) · [Technical report](docs/TECHNICAL_REPORT.md) · [Experiment guide](ml/README.md) · [Android setup](mobile/README.md) · [Walkthrough](docs/walkthrough.mp4)
+[Technical report](docs/TECHNICAL_REPORT.md) · [Experiment guide](ml/README.md) · [Android setup](mobile/README.md) · [Walkthrough](docs/walkthrough.mp4)
 
 ## How many views are enough?
 
